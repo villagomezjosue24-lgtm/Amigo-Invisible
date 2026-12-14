@@ -1,0 +1,278 @@
+<!doctype html>
+<html lang="es">
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Amigo Invisible</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      padding: 16px;
+      font-family: system-ui, sans-serif;
+      background: #1f4d3a;
+      color: #222;
+    }
+
+    main {
+      max-width: 420px;
+      margin: 24px auto;
+      background: #fffaf2;
+      border-radius: 16px;
+      padding: 24px;
+    }
+
+    h1 {
+      margin-top: 0;
+      font-size: 1.5rem;
+      text-align: center;
+      color: #a4243b;
+    }
+
+    label {
+      display: block;
+      margin-top: 12px;
+      font-weight: 600;
+    }
+
+    input,
+    textarea {
+      width: 100%;
+      padding: 10px;
+      margin-top: 4px;
+      font: inherit;
+      border: 1px solid #bbb;
+      border-radius: 8px;
+    }
+
+    button {
+      width: 100%;
+      margin-top: 14px;
+      padding: 14px;
+      font: inherit;
+      font-weight: 600;
+      border: 0;
+      border-radius: 10px;
+      background: #a4243b;
+      color: #fff;
+      cursor: pointer;
+    }
+
+    button.sec {
+      background: #e8dfd0;
+      color: #222;
+    }
+
+    button:disabled {
+      opacity: .5;
+      cursor: default;
+    }
+
+    li {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 6px 0;
+      border-bottom: 1px solid #eee;
+    }
+
+    ul {
+      padding: 0;
+      list-style: none;
+    }
+
+    li button {
+      width: auto;
+      margin: 0;
+      padding: 4px 10px;
+    }
+
+    .secreto {
+      font-size: 2rem;
+      text-align: center;
+      color: #a4243b;
+      font-weight: 700;
+    }
+
+    .reglas {
+      white-space: pre-wrap;
+    }
+  </style>
+</head>
+
+<body>
+  <main>
+    <h1>🎁 Amigo Invisible</h1>
+    <div id="vista">Cargando…</div>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+  <script>
+    // ▼▼▼ PEGÁ ACÁ TUS DOS DATOS DE SUPABASE (entre las comillas) ▼▼▼
+    const URL_SUPABASE = "https://vrmflhrdjxuxixhcxzzs.supabase.co";
+    const CLAVE_PUBLICA = "sb_publishable_oXjLvj0ydvaE0olS0gDefw_F91PNxjC";
+    // ▲▲▲
+
+    const vista = document.getElementById("vista");
+    let db, reloj;
+
+    const guardado = () => { try { return JSON.parse(localStorage.getItem("amigo")); } catch { return null; } };
+    const guardar = (codigo, token) => localStorage.setItem("amigo", JSON.stringify({ codigo, token }));
+
+    async function llamar(funcion, datos) {
+      const { data, error } = await db.rpc(funcion, datos);
+      if (error) throw new Error(error.message);
+      return data;
+    }
+
+    // Crea elementos sin interpretar lo que escribe la gente como HTML.
+    function el(tipo, texto, props = {}) {
+      const e = Object.assign(document.createElement(tipo), props);
+      if (texto) e.textContent = texto;
+      return e;
+    }
+    function boton(texto, accion, clase = "") {
+      const b = el("button", texto, { className: clase });
+      b.onclick = async () => {
+        b.disabled = true;
+        try { await accion(); } catch (e) { alert(e.message); b.disabled = false; }
+      };
+      return b;
+    }
+    function mostrar(...cosas) { clearInterval(reloj); vista.replaceChildren(...cosas); }
+
+    function formulario(campos) {
+      const entradas = {}, nodos = [];
+      for (const [id, texto, tipo] of campos) {
+        const etiqueta = el("label", texto);
+        const input = el(tipo === "textarea" ? "textarea" : "input");
+        etiqueta.append(input);
+        entradas[id] = input;
+        nodos.push(etiqueta);
+      }
+      return { entradas, nodos };
+    }
+
+    function bienvenida() {
+      mostrar(
+        el("p", "¡Bienvenidos al sorteo para jugar al amigo invisible!"),
+        boton("Soy el anfitrión (crear sala)", pantallaCrear),
+        boton("Soy invitado (tengo la clave)", pantallaIngresar, "sec")
+      );
+    }
+
+    function pantallaCrear() {
+      const f = formulario([
+        ["nombre", "Tu nombre"], ["codigo", "Inventá una clave para la sala"],
+        ["fecha", "Fecha del intercambio"], ["presupuesto", "Precio del regalo"],
+        ["reglas", "Reglas", "textarea"]
+      ]);
+      mostrar(...f.nodos,
+        boton("Crear sala", async () => {
+          const v = f.entradas;
+          const token = await llamar("crear_sala", {
+            p_codigo: v.codigo.value, p_nombre: v.nombre.value, p_fecha: v.fecha.value,
+            p_presupuesto: v.presupuesto.value, p_reglas: v.reglas.value
+          });
+          guardar(v.codigo.value, token);
+          await sala();
+        }),
+        boton("Volver", bienvenida, "sec")
+      );
+    }
+
+    function pantallaIngresar() {
+      const f = formulario([["codigo", "Clave de la sala"], ["nombre", "Tu nombre"]]);
+      mostrar(...f.nodos,
+        el("p", "Anotate y mirá tu resultado desde el mismo celular y el mismo navegador."),
+        boton("Anotarme", async () => {
+          const { codigo, nombre } = f.entradas;
+          const token = await llamar("anotarse", { p_codigo: codigo.value, p_nombre: nombre.value });
+          guardar(codigo.value, token);
+          await sala();
+        }),
+        boton("Volver", bienvenida, "sec")
+      );
+    }
+
+    let ultimo = "", revelado = false;
+
+    async function sala(forzar = true) {
+      const yo = guardado();
+      if (!yo) return bienvenida();
+      const s = await llamar("ver_sala", { p_codigo: yo.codigo, p_token: yo.token });
+      const actual = JSON.stringify(s);
+      if (!forzar && actual === ultimo) return;
+      ultimo = actual;
+
+      const nodos = [
+        el("p", "Hola, " + s.mi_nombre),
+        el("p", "Clave de la sala: " + s.codigo),
+        el("p", "📅 " + s.fecha + "  ·  💰 " + s.presupuesto),
+        el("p", s.reglas, { className: "reglas" })
+      ];
+
+      if (s.sorteada) {
+        if (revelado) {
+          nodos.push(el("p", "Te toca regalarle a:"), el("p", s.me_toca, { className: "secreto" }),
+            boton("Ocultar", () => { revelado = false; return sala(); }, "sec"));
+        } else {
+          nodos.push(boton("Ver a quién le regalo 🤫", () => { revelado = true; return sala(); }));
+        }
+      } else {
+        const lista = el("ul");
+        for (const p of s.participantes) {
+          const item = el("li");
+          item.append(el("span", p.nombre));
+          if (s.soy_anfitrion && p.nombre !== s.mi_nombre) {
+            item.append(boton("Quitar", async () => {
+              if (!confirm("¿Quitar a " + p.nombre + "?")) return sala();
+              await llamar("quitar", { p_codigo: yo.codigo, p_token: yo.token, p_id: p.id });
+              await sala();
+            }, "sec"));
+          }
+          lista.append(item);
+        }
+        nodos.push(el("strong", "Anotados (" + s.participantes.length + ")"), lista);
+
+        if (s.soy_anfitrion) {
+          nodos.push(boton("Cerrar lista y sortear", async () => {
+            if (!confirm("¿Están todos? Después no se puede agregar a nadie.")) return sala();
+            await llamar("sortear", { p_codigo: yo.codigo, p_token: yo.token });
+            await sala();
+          }));
+        } else {
+          nodos.push(el("button", "Esperando jugadores...", { disabled: true }));
+        }
+      }
+
+      mostrar(...nodos);
+      // Mientras no haya sorteo, se actualiza sola cada 5 segundos.
+      if (!s.sorteada) reloj = setInterval(() => sala(false).catch(() => { }), 5000);
+    }
+
+    async function iniciar() {
+      if (URL_SUPABASE.startsWith("PEGAR")) {
+        return mostrar(el("p", "Falta pegar los datos de Supabase en el archivo index.html."));
+      }
+      db = supabase.createClient(URL_SUPABASE, CLAVE_PUBLICA);
+      if (!guardado()) return bienvenida();
+      try { await sala(); }
+      catch (e) {
+        mostrar(el("p", e.message),
+          boton("Reintentar", iniciar),
+          boton("Salir de esta sala", () => {
+            if (confirm("Si salís, no vas a poder volver a entrar con tu nombre.")) localStorage.removeItem("amigo");
+            return iniciar();
+          }, "sec"));
+      }
+    }
+    iniciar();
+  </script>
+</body>
+
+</html>
