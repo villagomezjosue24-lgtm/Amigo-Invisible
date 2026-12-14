@@ -121,7 +121,21 @@
     let db, reloj;
 
     const guardado = () => { try { return JSON.parse(localStorage.getItem("amigo")); } catch { return null; } };
-    const guardar = (codigo, token) => localStorage.setItem("amigo", JSON.stringify({ codigo, token }));
+    const salas = () => { try { return JSON.parse(localStorage.getItem("amigo_salas")) || {}; } catch { return {}; } };
+    // Recuerda cada sala en la que estuvo este celular, para poder volver.
+    const guardar = (codigo, token) => {
+      const clave = codigo.trim().toLowerCase();
+      localStorage.setItem("amigo", JSON.stringify({ codigo: clave, token }));
+      localStorage.setItem("amigo_salas", JSON.stringify({ ...salas(), [clave]: token }));
+    };
+    function salir() {
+      const yo = guardado();
+      if (yo) guardar(yo.codigo, yo.token);
+      localStorage.removeItem("amigo");
+      clearInterval(reloj);
+      revelado = false; ultimo = "";
+      bienvenida();
+    }
 
     async function llamar(funcion, datos) {
       const { data, error } = await db.rpc(funcion, datos);
@@ -191,6 +205,14 @@
         el("p", "Anotate y mirá tu resultado desde el mismo celular y el mismo navegador."),
         boton("Anotarme", async () => {
           const { codigo, nombre } = f.entradas;
+          const previo = salas()[codigo.value.trim().toLowerCase()];
+          if (previo) {
+            try {
+              await llamar("ver_sala", { p_codigo: codigo.value, p_token: previo });
+              guardar(codigo.value, previo);
+              return await sala();
+            } catch (e) { if (!e.message.includes("Ya no estás")) throw e; }
+          }
           const token = await llamar("anotarse", { p_codigo: codigo.value, p_nombre: nombre.value });
           guardar(codigo.value, token);
           await sala();
@@ -205,6 +227,7 @@
       const yo = guardado();
       if (!yo) return bienvenida();
       const s = await llamar("ver_sala", { p_codigo: yo.codigo, p_token: yo.token });
+      if (guardado()?.token !== yo.token) return;
       const actual = JSON.stringify(s);
       if (!forzar && actual === ultimo) return;
       ultimo = actual;
@@ -250,6 +273,8 @@
         }
       }
 
+      nodos.push(boton("Salir de esta sala", salir, "sec"));
+
       mostrar(...nodos);
       // Mientras no haya sorteo, se actualiza sola cada 5 segundos.
       if (!s.sorteada) reloj = setInterval(() => sala(false).catch(() => { }), 5000);
@@ -265,10 +290,7 @@
       catch (e) {
         mostrar(el("p", e.message),
           boton("Reintentar", iniciar),
-          boton("Salir de esta sala", () => {
-            if (confirm("Si salís, no vas a poder volver a entrar con tu nombre.")) localStorage.removeItem("amigo");
-            return iniciar();
-          }, "sec"));
+          boton("Salir de esta sala", salir, "sec"));
       }
     }
     iniciar();
