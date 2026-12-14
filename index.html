@@ -14,14 +14,14 @@
       margin: 0;
       padding: 16px;
       font-family: system-ui, sans-serif;
-      background: #1f4d3a;
+      background: #4f46e5;
       color: #222;
     }
 
     main {
       max-width: 420px;
       margin: 24px auto;
-      background: #fffaf2;
+      background: #ffffff;
       border-radius: 16px;
       padding: 24px;
     }
@@ -30,7 +30,7 @@
       margin-top: 0;
       font-size: 1.5rem;
       text-align: center;
-      color: #a4243b;
+      color: #6d28d9;
     }
 
     label {
@@ -57,13 +57,13 @@
       font-weight: 600;
       border: 0;
       border-radius: 10px;
-      background: #a4243b;
+      background: #6d28d9;
       color: #fff;
       cursor: pointer;
     }
 
     button.sec {
-      background: #e8dfd0;
+      background: #ede9fe;
       color: #222;
     }
 
@@ -94,7 +94,7 @@
     .secreto {
       font-size: 2rem;
       text-align: center;
-      color: #a4243b;
+      color: #6d28d9;
       font-weight: 700;
     }
 
@@ -104,6 +104,22 @@
 
     .regla { display: flex; gap: 10px; align-items: center; margin-top: 8px; font-weight: 400; }
     .regla input { width: 20px; height: 20px; margin: 0; flex: none; }
+    li span { flex: 1; }
+    li select { margin-right: 8px; padding: 4px; font: inherit; }
+
+    /* Colores y animaciones */
+    body { min-height: 100vh; background: linear-gradient(160deg, #4f46e5, #9333ea 55%, #ec4899) fixed; }
+    main { position: relative; z-index: 1; border-top: 8px solid #ec4899; box-shadow: 0 16px 40px #0006; animation: entrar .5s ease-out; }
+    h1 { font-size: 1.8rem; }
+    button { background: linear-gradient(135deg, #7c3aed, #db2777); box-shadow: 0 4px 10px #0003; transition: transform .15s; }
+    button.sec { background: #ede9fe; box-shadow: none; }
+    button:not(:disabled):hover { transform: translateY(-2px); }
+    button:active { transform: scale(.97); }
+    input:focus, textarea:focus { outline: 2px solid #ec4899; }
+    .secreto { font-size: 2.4rem; padding: 20px; background: #fdf2f8; border: 3px dashed #ec4899; border-radius: 14px; overflow-wrap: anywhere; animation: revelar .9s cubic-bezier(.2,1.6,.4,1); }
+    @keyframes entrar { from { opacity: 0; transform: translateY(20px); } }
+    @keyframes revelar { from { opacity: 0; transform: scale(.2) rotate(-12deg); } }
+    @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
   </style>
 </head>
 
@@ -273,6 +289,19 @@
         for (const p of s.participantes) {
           const item = el("li");
           item.append(el("span", p.nombre));
+          if (s.soy_anfitrion) {
+            const casa = el("select");
+            casa.append(el("option", "Sin casa", { value: "" }));
+            for (let n = 1; n <= 8; n++) casa.append(el("option", "Casa " + n, { value: n }));
+            casa.value = p.grupo ?? "";
+            casa.onchange = async () => {
+              try {
+                await llamar("asignar_casa", { p_codigo: yo.codigo, p_token: yo.token, p_id: p.id, p_grupo: casa.value ? Number(casa.value) : null });
+                await sala();
+              } catch (e) { alert(e.message); }
+            };
+            item.append(casa);
+          }
           if (s.soy_anfitrion && p.nombre !== s.mi_nombre) {
             item.append(boton("Quitar", async () => {
               if (!confirm("¿Quitar a " + p.nombre + "?")) return sala();
@@ -283,6 +312,7 @@
           lista.append(item);
         }
         nodos.push(el("strong", "Anotados (" + s.participantes.length + ")"), lista);
+        if (s.soy_anfitrion) nodos.push(el("p", "Poné la misma casa a quienes no deban regalarse entre sí (pareja, convivientes)."));
 
         if (s.soy_anfitrion) {
           nodos.push(boton("Cerrar lista y sortear", async () => {
@@ -296,6 +326,13 @@
       }
 
       nodos.push(boton("Salir de esta sala", salir, "sec"));
+      if (s.soy_anfitrion) {
+        nodos.push(boton("Borrar sala", async () => {
+          if (!confirm("Se borran la sala, los anotados y el sorteo. ¿Seguro?")) return sala();
+          await llamar("borrar_sala", { p_codigo: yo.codigo, p_token: yo.token });
+          salir();
+        }, "sec"));
+      }
 
       mostrar(...nodos);
       // Mientras no haya sorteo, se actualiza sola cada 5 segundos.
