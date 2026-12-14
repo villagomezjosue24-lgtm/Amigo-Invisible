@@ -101,6 +101,9 @@
     .reglas {
       white-space: pre-wrap;
     }
+
+    .regla { display: flex; gap: 10px; align-items: center; margin-top: 8px; font-weight: 400; }
+    .regla input { width: 20px; height: 20px; margin: 0; flex: none; }
   </style>
 </head>
 
@@ -179,18 +182,37 @@
       );
     }
 
+    // Para cambiar las reglas predefinidas, editá esta lista.
+    const REGLAS = [
+      "No contarle a nadie quién te tocó.",
+      "Respetar el precio del regalo.",
+      "Entregar el regalo en la fecha acordada.",
+      "No vale regalar dinero."
+    ];
+
     function pantallaCrear() {
       const f = formulario([
         ["nombre", "Tu nombre"], ["codigo", "Inventá una clave para la sala"],
         ["fecha", "Fecha del intercambio"], ["presupuesto", "Precio del regalo"],
-        ["reglas", "Reglas", "textarea"]
+        ["otras", "Otras reglas (opcional)", "textarea"]
       ]);
-      mostrar(...f.nodos,
+      const casillas = REGLAS.map(texto => {
+        const fila = el("label", "", { className: "regla" });
+        const casilla = el("input", "", { type: "checkbox", checked: true, value: texto });
+        fila.append(casilla, el("span", texto));
+        return { fila, casilla };
+      });
+      mostrar(...f.nodos.slice(0, -1),
+        el("p", "Reglas (destildá las que no quieras)"),
+        ...casillas.map(c => c.fila),
+        f.nodos.at(-1),
         boton("Crear sala", async () => {
           const v = f.entradas;
           const token = await llamar("crear_sala", {
             p_codigo: v.codigo.value, p_nombre: v.nombre.value, p_fecha: v.fecha.value,
-            p_presupuesto: v.presupuesto.value, p_reglas: v.reglas.value
+            p_presupuesto: v.presupuesto.value,
+            p_reglas: [...casillas.filter(c => c.casilla.checked).map(c => c.casilla.value), ...v.otras.value.split("\n")]
+              .map(r => r.trim()).filter(Boolean).map(r => "• " + r).join("\n")
           });
           guardar(v.codigo.value, token);
           await sala();
