@@ -120,6 +120,7 @@
     @keyframes entrar { from { opacity: 0; transform: translateY(20px); } }
     @keyframes revelar { from { opacity: 0; transform: scale(.2) rotate(-12deg); } }
     @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+    .shh { text-align: center; font-weight: 600; }
   </style>
 </head>
 
@@ -272,7 +273,7 @@
 
       const nodos = [
         el("p", "Hola, " + s.mi_nombre),
-        el("p", "Clave de la sala: " + s.codigo),
+        ...(s.soy_anfitrion ? [el("p", "Clave de la sala: " + s.codigo)] : []),
         el("p", "📅 " + s.fecha + "  ·  💰 " + s.presupuesto),
         el("p", s.reglas, { className: "reglas" })
       ];
@@ -280,6 +281,7 @@
       if (s.sorteada) {
         if (revelado) {
           nodos.push(el("p", "Te toca regalarle a:"), el("p", s.me_toca, { className: "secreto" }),
+            el("p", "🤫 ¡Shhh! No le digas a nadie quién te tocó.", { className: "shh" }),
             boton("Ocultar", () => { revelado = false; return sala(); }, "sec"));
         } else {
           nodos.push(boton("Ver a quién le regalo 🤫", () => { revelado = true; return sala(); }));
