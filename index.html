@@ -184,6 +184,11 @@
       for (const [id, texto, tipo] of campos) {
         const etiqueta = el("label", texto);
         const input = el(tipo === "textarea" ? "textarea" : "input");
+        if (tipo === "date") {
+          const h = new Date();
+          input.type = "date";
+          input.min = [h.getFullYear(), h.getMonth() + 1, h.getDate()].map(n => String(n).padStart(2, "0")).join("-");
+        }
         etiqueta.append(input);
         entradas[id] = input;
         nodos.push(etiqueta);
@@ -194,8 +199,8 @@
     function bienvenida() {
       mostrar(
         el("p", "¡Bienvenidos al sorteo para jugar al amigo invisible!"),
-        boton("Soy el anfitrión (crear sala)", pantallaCrear),
-        boton("Soy invitado (tengo la clave)", pantallaIngresar, "sec")
+        boton("Crear Sala)", pantallaCrear),
+        boton("Unimer a una Sala", pantallaIngresar, "sec")
       );
     }
 
@@ -210,7 +215,7 @@
     function pantallaCrear() {
       const f = formulario([
         ["nombre", "Tu nombre"], ["codigo", "Inventá una clave para la sala"],
-        ["fecha", "Fecha del intercambio"], ["presupuesto", "Precio del regalo"],
+        ["fecha", "Fecha del intercambio", "date"], ["presupuesto", "Precio del regalo ($)"],
         ["otras", "Otras reglas (opcional)", "textarea"]
       ]);
       const casillas = REGLAS.map(texto => {
@@ -225,6 +230,7 @@
         f.nodos.at(-1),
         boton("Crear sala", async () => {
           const v = f.entradas;
+          if (!v.fecha.value || !v.fecha.checkValidity()) throw new Error("Elegí una fecha válida, de hoy en adelante");
           const token = await llamar("crear_sala", {
             p_codigo: v.codigo.value, p_nombre: v.nombre.value, p_fecha: v.fecha.value,
             p_presupuesto: v.presupuesto.value,
@@ -274,7 +280,7 @@
       const nodos = [
         el("p", "Hola, " + s.mi_nombre),
         ...(s.soy_anfitrion ? [el("p", "Clave de la sala: " + s.codigo)] : []),
-        el("p", "📅 " + s.fecha + "  ·  💰 " + s.presupuesto),
+        el("p", "📅 " + s.fecha.split("-").reverse().join("/") + "  ·  💰 $" + s.presupuesto.replace("$", "").trim()),
         el("p", s.reglas, { className: "reglas" })
       ];
 
