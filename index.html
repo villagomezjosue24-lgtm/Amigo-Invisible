@@ -121,6 +121,7 @@
     @keyframes revelar { from { opacity: 0; transform: scale(.2) rotate(-12deg); } }
     @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
     .shh { text-align: center; font-weight: 600; }
+    .saludo { font-size: 1.3rem; font-weight: 700; text-align: center; color: #6d28d9; }
   </style>
 </head>
 
@@ -199,8 +200,8 @@
     function bienvenida() {
       mostrar(
         el("p", "¡Bienvenidos al sorteo para jugar al amigo invisible!"),
-        boton("Crear Sala)", pantallaCrear),
-        boton("Unimer a una Sala", pantallaIngresar, "sec")
+        boton("Crear sala", pantallaCrear),
+        boton("Unirme a una sala", pantallaIngresar, "sec")
       );
     }
 
@@ -278,10 +279,11 @@
       ultimo = actual;
 
       const nodos = [
-        el("p", "Hola, " + s.mi_nombre),
-        ...(s.soy_anfitrion ? [el("p", "Clave de la sala: " + s.codigo)] : []),
-        el("p", "📅 " + s.fecha.split("-").reverse().join("/") + "  ·  💰 $" + s.presupuesto.replace("$", "").trim()),
-        el("p", s.reglas, { className: "reglas" })
+        el("p", "👋 ¡Hola, " + s.mi_nombre + "!", { className: "saludo" }),
+        el("p", "Estamos por jugar al Amigo Invisible el día " + s.fecha.split("-").reverse().join("/") +
+          ", con un presupuesto de $" + s.presupuesto.replace("$", "").trim() + "."),
+        ...(s.soy_anfitrion ? [el("p", "🔑 Clave de la sala: " + s.codigo)] : []),
+        ...(s.reglas ? [el("strong", "📋 Reglas"), el("p", s.reglas, { className: "reglas" })] : [])
       ];
 
       if (s.sorteada) {
